@@ -1,0 +1,188 @@
+---
+import Base from '../layouts/Base.astro';
+import IconoWhatsApp from '../components/IconoWhatsApp.astro';
+import Nosotros from '../components/Nosotros.astro';
+import { negocio, servicios, grupos, preguntasFrecuentes, enlaceWhatsApp } from '../data/negocio';
+
+const ordenGrupos = ['salud', 'cuidado', 'tienda'] as const;
+const mapaEmbed = `https://www.google.com/maps?q=${encodeURIComponent(negocio.direccion)}&output=embed`;
+---
+<Base>
+  <!-- HERO: el visitante escoge qué necesita y el botón de WhatsApp se adapta -->
+  <section class="bg-mar text-white overflow-hidden">
+    <div class="contenedor grid gap-10 lg:grid-cols-[1.4fr_1fr] items-end py-14 md:py-20">
+      <div>
+        <p class="text-sol-claro font-bold text-lg">Veterinaria en Riohacha</p>
+        <h1 class="mt-3 text-[2.75rem] sm:text-6xl lg:text-7xl font-extrabold">
+          ¿Qué necesita tu mascota hoy?
+        </h1>
+
+        <fieldset class="mt-8" id="selector">
+          <legend class="sr-only">Escoge un servicio</legend>
+          <div class="flex flex-wrap gap-2.5">
+            {servicios.map((s, i) => (
+              <label class="cursor-pointer">
+                <input
+                  type="radio"
+                  name="servicio"
+                  value={s.slug}
+                  data-mensaje={s.mensaje}
+                  data-nombre={s.nombre}
+                  class="peer sr-only"
+                  checked={i === 0}
+                />
+                <span class="block rounded-full border-2 border-white/35 px-4 py-2 font-bold transition-colors
+                  hover:border-white peer-checked:bg-sol peer-checked:border-sol peer-checked:text-tinta
+                  peer-focus-visible:outline-3 peer-focus-visible:outline-sol peer-focus-visible:outline-offset-2">
+                  {s.nombre}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <a id="cta-hero" href={enlaceWhatsApp(servicios[0].mensaje)} class="btn btn-whatsapp text-lg" target="_blank" rel="noopener">
+            <IconoWhatsApp class="w-6 h-6" />
+            <span id="cta-texto">Pedir {servicios[0].nombre.toLowerCase()} por WhatsApp</span>
+          </a>
+          <a id="cta-detalle" href={`/servicios/${servicios[0].slug}`} class="font-bold underline underline-offset-4 decoration-sol decoration-2">
+            Ver qué incluye
+          </a>
+        </div>
+      </div>
+
+      <!-- Tarjeta "Hoy": lo que un recién llegado necesita saber de inmediato -->
+      <aside class="bg-white text-tinta rounded-3xl p-6 md:p-7 lg:mb-1" aria-label="Horario y dirección">
+        <p id="estado-hoy" class="font-display font-bold text-2xl">Horario de atención</p>
+        <dl class="mt-4 divide-y divide-mar/10">
+          {negocio.horarios.map((h) => (
+            <div class="flex justify-between gap-4 py-2">
+              <dt class="text-gris">{h.dias}</dt>
+              <dd class="font-bold text-right whitespace-nowrap">{h.horas}</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="mt-4 pt-4 border-t border-mar/10">{negocio.direccion}</p>
+        <a href={negocio.mapaUrl} target="_blank" rel="noopener" class="mt-1 inline-block font-bold text-mar underline underline-offset-4">
+          Cómo llegar
+        </a>
+      </aside>
+    </div>
+  </section>
+
+  <!-- URGENCIAS -->
+  {negocio.urgencias24h ? (
+    <section class="bg-alerta text-white">
+      <div class="contenedor py-5 flex flex-wrap items-center justify-between gap-4">
+        <p class="font-display font-bold text-2xl">Urgencias 24 horas, todos los días</p>
+        <a href={`tel:${negocio.telefono.replace(/\s/g, '')}`} class="btn btn-claro">Llamar ahora: {negocio.telefono}</a>
+      </div>
+    </section>
+  ) : (
+    <section class="bg-sol-claro">
+      <div class="contenedor py-5 flex flex-wrap items-center justify-between gap-4">
+        <p class="text-lg"><strong>Muy pronto: urgencias 24/7.</strong> Por ahora, en horario de atención llámanos directamente.</p>
+        <a href={`tel:${negocio.telefono.replace(/\s/g, '')}`} class="font-bold text-mar-oscuro underline underline-offset-4">Llamar al {negocio.telefono}</a>
+      </div>
+    </section>
+  )}
+
+  <!-- SERVICIOS agrupados por necesidad -->
+  <section id="servicios" class="contenedor pt-20 scroll-mt-20">
+    <h2 class="text-4xl md:text-5xl font-extrabold">Servicios</h2>
+    <p class="mt-3 text-lg text-gris texto-largo">Todo en un mismo lugar: si en la peluquería notamos algo raro, el veterinario está a unos pasos.</p>
+
+    <div class="mt-12 grid gap-14">
+      {ordenGrupos.map((g) => {
+        const lista = servicios.filter((s) => s.grupo === g);
+        return (
+          <div class="grid gap-6 md:grid-cols-[14rem_1fr]">
+            <div>
+              <h3 class="text-2xl font-bold text-mar">{grupos[g].titulo}</h3>
+              <p class="mt-1 text-gris">{grupos[g].texto}</p>
+            </div>
+            <ul class="border-t-2 border-tinta">
+              {lista.map((s) => (
+                <li class="border-b border-mar/15">
+                  <a href={`/servicios/${s.slug}`} class="group grid sm:grid-cols-[1fr_auto] gap-x-6 gap-y-1 py-5 items-baseline">
+                    <span class="font-display font-bold text-2xl group-hover:text-mar">{s.nombre}</span>
+                    <span class="hidden sm:block font-bold text-mar group-hover:underline underline-offset-4">Ver detalles</span>
+                    <span class="text-gris sm:col-span-2 texto-largo">{s.resumen}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  </section>
+
+  <!-- NOSOTROS -->
+  <Nosotros />
+
+  <!-- HORARIO Y UBICACIÓN -->
+  <section id="horario" class="contenedor pt-24 scroll-mt-20">
+    <div class="grid gap-8 lg:grid-cols-2 items-start">
+      <div>
+        <h2 class="text-4xl md:text-5xl font-extrabold">Cómo llegar</h2>
+        <p class="mt-4 text-xl">{negocio.direccion}</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href={negocio.mapaUrl} target="_blank" rel="noopener" class="btn bg-mar text-white hover:bg-mar-oscuro">Abrir en Google Maps</a>
+          <a href={enlaceWhatsApp('Hola, ¿me pueden enviar la ubicación?')} target="_blank" rel="noopener" class="btn border-2 border-mar text-mar hover:bg-mar-claro">Pedir ubicación por WhatsApp</a>
+        </div>
+      </div>
+      <iframe
+        title="Mapa de la ubicación"
+        src={mapaEmbed}
+        class="w-full aspect-[4/3] rounded-3xl border-0 bg-mar-claro"
+        loading="lazy"
+        referrerpolicy="no-referrer-when-downgrade"
+      ></iframe>
+    </div>
+  </section>
+
+  <!-- PREGUNTAS FRECUENTES -->
+  <section class="contenedor pt-24">
+    <h2 class="text-4xl md:text-5xl font-extrabold">Preguntas frecuentes</h2>
+    <div class="mt-8 max-w-3xl border-t-2 border-tinta">
+      {preguntasFrecuentes.map((f) => (
+        <details class="group border-b border-mar/15">
+          <summary class="flex justify-between items-center gap-4 py-5 cursor-pointer list-none font-bold text-xl">
+            {f.p}
+            <span class="text-mar text-2xl transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+          </summary>
+          <p class="pb-5 text-gris texto-largo">{f.r}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { enlaceWhatsApp } from '../data/negocio';
+
+  // 1. El botón del hero cambia según el servicio escogido
+  const cta = document.getElementById('cta-hero') as HTMLAnchorElement;
+  const ctaTexto = document.getElementById('cta-texto')!;
+  const ctaDetalle = document.getElementById('cta-detalle') as HTMLAnchorElement;
+  document.querySelectorAll<HTMLInputElement>('#selector input').forEach((input) => {
+    input.addEventListener('change', () => {
+      cta.href = enlaceWhatsApp(input.dataset.mensaje!);
+      ctaTexto.textContent = `Pedir ${input.dataset.nombre!.toLowerCase()} por WhatsApp`;
+      ctaDetalle.href = `/servicios/${input.value}`;
+    });
+  });
+
+  // 2. "Abierto ahora / Cerrado" según la hora de Colombia
+  const estado = document.getElementById('estado-hoy')!;
+  const ahora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Bogota' }));
+  const dia = ahora.getDay(); // 0 = domingo
+  const hora = ahora.getHours() + ahora.getMinutes() / 60;
+  // Ajusta estas horas si cambias los horarios en negocio.ts
+  const abierto = (dia >= 1 && dia <= 5 && hora >= 8 && hora < 18) || (dia === 6 && hora >= 8 && hora < 14);
+  estado.innerHTML = abierto
+    ? '<span class="text-[#1f8f4e]">● Abierto ahora</span>'
+    : `<span class="text-gris">● Cerrado ahora</span>`;
+</script>

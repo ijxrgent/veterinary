@@ -1,0 +1,72 @@
+---
+import Base from '../../layouts/Base.astro';
+import IconoWhatsApp from '../../components/IconoWhatsApp.astro';
+import { servicios, grupos, enlaceWhatsApp, type Servicio } from '../../data/negocio';
+
+// Astro genera una página estática por cada servicio
+export function getStaticPaths() {
+  return servicios.map((s) => ({ params: { slug: s.slug }, props: { s } }));
+}
+const { s } = Astro.props as { s: Servicio };
+const otros = servicios.filter((o) => o.slug !== s.slug && o.grupo === s.grupo).slice(0, 3);
+---
+<Base titulo={`${s.nombre} en Riohacha | Veterinaria`} descripcion={s.resumen}>
+  <section class="bg-mar text-white">
+    <div class="contenedor py-14 md:py-20">
+      <nav aria-label="Ruta" class="text-white/75">
+        <a href="/#servicios" class="underline underline-offset-4">Servicios</a>
+        <span aria-hidden="true"> / </span>
+        <span>{grupos[s.grupo].titulo}</span>
+      </nav>
+      <h1 class="mt-4 text-5xl md:text-7xl font-extrabold">{s.nombre}</h1>
+      <p class="mt-4 text-xl text-white/85 texto-largo">{s.resumen}</p>
+      <a href={enlaceWhatsApp(s.mensaje)} class="btn btn-whatsapp text-lg mt-8" target="_blank" rel="noopener">
+        <IconoWhatsApp class="w-6 h-6" />
+        {s.grupo === 'tienda' ? 'Preguntar por un producto' : 'Agendar por WhatsApp'}
+      </a>
+    </div>
+  </section>
+
+  <section class="contenedor pt-16 grid gap-12 lg:grid-cols-[1.5fr_1fr]">
+    <div class="space-y-5 text-lg texto-largo">
+      {s.descripcion.map((p) => <p>{p}</p>)}
+    </div>
+    <div class="bg-mar-claro rounded-3xl p-7 self-start">
+      <h2 class="text-2xl font-bold">Qué incluye</h2>
+      <ul class="mt-4 space-y-2.5">
+        {s.incluye.map((i) => (
+          <li class="flex gap-3">
+            <svg class="w-5 h-5 mt-1 shrink-0 text-mar" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>
+            {i}
+          </li>
+        ))}
+      </ul>
+      <p class="mt-5 text-sm text-gris">Precios según el tamaño y estado de tu mascota. Pregunta por WhatsApp.</p>
+    </div>
+  </section>
+
+  {s.preguntas && (
+    <section class="contenedor pt-16">
+      <h2 class="text-3xl font-extrabold">Preguntas sobre {s.nombre.toLowerCase()}</h2>
+      <dl class="mt-6 max-w-3xl border-t-2 border-tinta">
+        {s.preguntas.map((f) => (
+          <div class="border-b border-mar/15 py-5">
+            <dt class="font-bold text-xl">{f.p}</dt>
+            <dd class="mt-1 text-gris">{f.r}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )}
+
+  {otros.length > 0 && (
+    <section class="contenedor pt-16">
+      <h2 class="text-2xl font-bold">También en {grupos[s.grupo].titulo.toLowerCase()}</h2>
+      <ul class="mt-4 flex flex-wrap gap-3">
+        {otros.map((o) => (
+          <li><a href={`/servicios/${o.slug}`} class="block rounded-full border-2 border-mar px-4 py-2 font-bold text-mar hover:bg-mar hover:text-white">{o.nombre}</a></li>
+        ))}
+      </ul>
+    </section>
+  )}
+</Base>

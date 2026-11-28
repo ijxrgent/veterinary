@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro';
+import { negocio } from '../data/negocio';
+---
+<Base titulo={`Política de tratamiento de datos | ${negocio.nombreCorto}`}>
+  <article class="contenedor py-16 max-w-3xl space-y-5 text-lg">
+    <h1 class="text-4xl md:text-5xl font-extrabold">Política de tratamiento de datos personales</h1>
+    <p class="text-gris">
+      Plantilla de referencia basada en la Ley 1581 de 2012 y el Decreto 1377 de 2013.
+      Debe revisarla y completarla el responsable del negocio antes de publicar la web oficial.
+    </p>
+    <h2 class="text-2xl font-bold pt-4">Responsable</h2>
+    <p>{negocio.nombre}, con domicilio en {negocio.direccion}. Contacto: {negocio.telefono}.</p>
+    <h2 class="text-2xl font-bold pt-4">Qué datos recogemos y para qué</h2>
+    <p>Nombre, teléfono y datos de tu mascota que nos compartes por WhatsApp o en el consultorio. Los usamos para agendar citas, llevar la historia clínica de tu mascota y avisarte de vacunas y controles.</p>
+    <h2 class="text-2xl font-bold pt-4">Tus derechos</h2>
+    <p>Puedes conocer, actualizar, corregir y pedir que eliminemos tus datos, y revocar la autorización en cualquier momento, escribiéndonos al {negocio.telefono}.</p>
+  </article>
+</Base>

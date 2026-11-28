@@ -1,0 +1,115 @@
+---
+import '../styles/global.css';
+import { negocio, enlaceWhatsApp } from '../data/negocio';
+import IconoWhatsApp from '../components/IconoWhatsApp.astro';
+
+interface Props {
+  titulo?: string;
+  descripcion?: string;
+}
+const {
+  titulo = `${negocio.nombreCorto} | Veterinaria en Riohacha`,
+  descripcion = 'Consultas, cirugía, hospitalización, radiografía, ecografía, peluquería, guardería y pet shop en Riohacha, La Guajira. Agenda por WhatsApp.',
+} = Astro.props;
+
+const canonical = new URL(Astro.url.pathname, Astro.site);
+
+// Datos estructurados para Google (tipo VeterinaryCare)
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'VeterinaryCare',
+  name: negocio.nombre,
+  telephone: negocio.telefono,
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: negocio.direccion,
+    addressLocality: 'Riohacha',
+    addressRegion: 'La Guajira',
+    addressCountry: 'CO',
+  },
+  url: Astro.site?.toString(),
+};
+
+const nav = [
+  { href: '/#servicios', texto: 'Servicios' },
+  { href: '/servicios/pet-shop', texto: 'Tienda' },
+  { href: '/#nosotros', texto: 'Nosotros' },
+  { href: '/#horario', texto: 'Horario y ubicación' },
+];
+---
+<!doctype html>
+<html lang="es-CO">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descripcion} />
+    <link rel="canonical" href={canonical} />
+    {negocio.esDemo && <meta name="robots" content="noindex, nofollow" />}
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_CO" />
+    <meta name="theme-color" content="#127c80" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+  </head>
+  <body class="min-h-screen flex flex-col">
+    {negocio.esDemo && (
+      <div class="bg-tinta text-white text-sm text-center py-2 px-4">
+        Propuesta de diseño para {negocio.nombre}. Todavía no es la web oficial.
+      </div>
+    )}
+
+    <header class="border-b border-mar/10 bg-white/95 backdrop-blur sticky top-0 z-30">
+      <div class="contenedor flex items-center justify-between gap-4 h-16">
+        <a href="/" class="flex items-center gap-2.5 font-display font-bold text-xl text-tinta">
+          <img src="/logo/isotipo-negro.png" alt="" class="w-11 h-11" />
+          {negocio.nombreCorto}
+        </a>
+        <nav aria-label="Principal" class="hidden md:flex gap-6 text-[0.95rem]">
+          {nav.map((n) => <a href={n.href} class="hover:text-mar underline-offset-4 hover:underline">{n.texto}</a>)}
+        </nav>
+        <a href={`tel:${negocio.telefono.replace(/\s/g, '')}`} class="font-bold text-mar whitespace-nowrap">
+          {negocio.telefono}
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <footer class="bg-mar-oscuro text-white/90 mt-24">
+      <div class="contenedor py-12 grid gap-10 md:grid-cols-3">
+        <div>
+          <img src="/logo/logo-blanco.png" alt={negocio.nombre} class="w-36" loading="lazy" />
+          <p class="mt-2 text-white/75">{negocio.lema}</p>
+        </div>
+        <div>
+          <p class="font-bold text-white">Visítanos</p>
+          <p class="mt-2">{negocio.direccion}</p>
+          <a href={negocio.mapaUrl} class="underline underline-offset-4 mt-1 inline-block" target="_blank" rel="noopener">Ver en Google Maps</a>
+        </div>
+        <div>
+          <p class="font-bold text-white">Escríbenos</p>
+          <a href={enlaceWhatsApp('Hola, tengo una pregunta.')} class="block mt-2 underline underline-offset-4">WhatsApp</a>
+          <a href={negocio.instagram} class="block mt-1 underline underline-offset-4" target="_blank" rel="noopener">Instagram</a>
+          <a href="/politica-de-datos" class="block mt-1 underline underline-offset-4">Política de tratamiento de datos</a>
+        </div>
+      </div>
+      <p class="contenedor pb-8 text-sm text-white/60">© {new Date().getFullYear()} {negocio.nombre}. Riohacha, La Guajira.</p>
+    </footer>
+
+    <!-- Botón flotante de WhatsApp (siempre a mano en el celular) -->
+    <a
+      href={enlaceWhatsApp('Hola, quiero información.')}
+      class="fixed bottom-5 right-5 z-40 btn btn-whatsapp shadow-lg shadow-black/20"
+      aria-label="Escribir por WhatsApp"
+    >
+      <IconoWhatsApp class="w-6 h-6" />
+      <span class="hidden sm:inline">Escríbenos</span>
+    </a>
+  </body>
+</html>
