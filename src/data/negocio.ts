@@ -7,7 +7,7 @@
 export const negocio = {
   nombre: 'Villa Afghan Clínica Veterinaria',
   nombreCorto: 'Villa Afghan',
-  lema: 'Publicado automáticamente con GitHub Actions.',
+  lema: 'Medicina, cuidado y tienda para tu mascota en Riohacha.',
   // Número en formato internacional sin "+" ni espacios (Colombia = 57)
   whatsapp: '573000000000',
   telefono: '+57 300 000 0000',
