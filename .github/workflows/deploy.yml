@@ -1,0 +1,53 @@
+# Publica la web en AWS cada vez que haces git push a la rama main.
+name: Publicar en AWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # permite lanzarlo a mano desde GitHub o desde la extensión
+
+# Si haces dos push seguidos, cancela el despliegue viejo y deja solo el último
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      # 1. Descarga el código del repositorio en la máquina de GitHub
+      - name: Descargar código
+        uses: actions/checkout@v7
+
+      # 2. Instala Node.js (con caché de npm para que sea más rápido)
+      - name: Instalar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # 3. Instala dependencias y construye la web (genera dist/)
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Construir la web
+        run: npm run build
+
+      # 4. Inicia sesión en AWS con el usuario de despliegue
+      - name: Conectar con AWS
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # 5. Sube a S3 solo lo que cambió y borra lo que ya no existe
+      - name: Subir a S3
+        run: aws s3 sync dist/ s3://${{ vars.S3_BUCKET }} --delete
+
+      # 6. Le dice a CloudFront que bote sus copias viejas
+      - name: Limpiar caché de CloudFront
+        run: aws cloudfront create-invalidation --distribution-id ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }} --paths "/*"
