@@ -27,9 +27,11 @@ provider "aws" {
 resource "aws_s3_bucket" "web" {
   bucket = "villa-afghan-web-tf-jurgen"
 
-  # Permite que "terraform destroy" borre el bucket aunque tenga archivos.
-  # Útil mientras practicamos; en la versión oficial lo quitaremos.
-  force_destroy = true
+  # Versión oficial: Terraform se niega a borrar este bucket.
+  # Si algún día quieres eliminar la web a propósito, quita este bloque primero.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # Bloquea todo acceso público. Solo CloudFront podrá leerlo (lo agregamos después).
@@ -66,6 +68,11 @@ data "aws_cloudfront_cache_policy" "optimizada" {
 
 # ─── CloudFront (el "mostrador") ─────────────────────────────
 resource "aws_cloudfront_distribution" "web" {
+  # Igual que el bucket: protegida contra un "terraform destroy" accidental
+  lifecycle {
+    prevent_destroy = true
+  }
+
   comment             = "Villa Afghan (Terraform)"
   enabled             = true
   is_ipv6_enabled     = true
