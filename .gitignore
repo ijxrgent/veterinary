@@ -2,3 +2,8 @@ node_modules/
 dist/
 .astro/
 .env
+
+# Terraform: el estado y los plugins no se suben a GitHub
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*

@@ -7,7 +7,7 @@
 export const negocio = {
   nombre: 'Villa Afghan Clínica Veterinaria',
   nombreCorto: 'Villa Afghan',
-  lema: 'Medicina, cuidado y tienda para tu mascota en Riohacha.',
+  lema: 'Lema cambiado probando terraform',
   // Número en formato internacional sin "+" ni espacios (Colombia = 57)
   whatsapp: '573104970434',
   telefono: '+57 310 497 0434',
