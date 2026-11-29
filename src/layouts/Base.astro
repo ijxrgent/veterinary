@@ -28,6 +28,18 @@ const schema = {
     addressCountry: 'CO',
   },
   url: Astro.site?.toString(),
+  sameAs: [negocio.instagram],
+  // Horario en el formato que entiende Google
+  openingHoursSpecification: negocio.horarioDiario.flatMap((turno, i) =>
+    turno
+      ? [{
+          '@type': 'OpeningHoursSpecification',
+          dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i],
+          opens: `${String(turno[0]).padStart(2, '0')}:00`,
+          closes: `${String(turno[1]).padStart(2, '0')}:00`,
+        }]
+      : [],
+  ),
 };
 
 const nav = [

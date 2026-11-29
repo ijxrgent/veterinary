@@ -9,17 +9,28 @@ export const negocio = {
   nombreCorto: 'Villa Afghan',
   lema: 'Medicina, cuidado y tienda para tu mascota en Riohacha.',
   // Número en formato internacional sin "+" ni espacios (Colombia = 57)
-  whatsapp: '573000000000',
-  telefono: '+57 300 000 0000',
-  direccion: 'Calle 00 # 00-00, Riohacha, La Guajira',
+  whatsapp: '573104970434',
+  telefono: '+57 310 497 0434',
+  direccion: 'Cl. 15 #16-40, Riohacha, La Guajira',
   // Pega aquí el enlace "Compartir" de Google Maps del negocio
-  mapaUrl: 'https://maps.google.com/?q=Riohacha,+La+Guajira',
-  instagram: 'https://instagram.com/',
+  mapaUrl: 'https://www.google.com/maps/search/?api=1&query=Villa+Afghan+Cl.+15+%2316-40+Riohacha',
+  instagram: 'https://www.instagram.com/villaafgan/',
+  // Lo que se muestra en la web
   horarios: [
-    { dias: 'Lunes a viernes', horas: '8:00 a. m. – 6:00 p. m.' },
-    { dias: 'Sábados', horas: '8:00 a. m. – 2:00 p. m.' },
-    { dias: 'Domingos y festivos', horas: 'Cerrado' },
+    { dias: 'Lunes a sábado', horas: '8:00 a. m. – 8:00 p. m.' },
+    { dias: 'Domingos', horas: '10:00 a. m. – 5:00 p. m.' },
   ],
+  // Lo que usa el aviso "Abierto ahora" y Google. Índice 0 = domingo.
+  // [hora de apertura, hora de cierre] en formato 24 h; null = cerrado.
+  horarioDiario: [
+    [10, 17], // domingo
+    [8, 20],  // lunes
+    [8, 20],  // martes
+    [8, 20],  // miércoles
+    [8, 20],  // jueves
+    [8, 20],  // viernes
+    [8, 20],  // sábado
+  ] as ([number, number] | null)[],
   // Cambia a true cuando arranque el servicio de urgencias 24/7
   urgencias24h: false,
   // Mientras sea un concepto de portafolio, Google NO debe indexarla
