@@ -6,8 +6,12 @@ import IconoWhatsApp from '../components/IconoWhatsApp.astro';
 interface Props {
   titulo?: string;
   descripcion?: string;
+  noindex?: boolean; // para páginas privadas como /panel
+  sinBotonWhatsApp?: boolean; // oculta el botón flotante (no tiene sentido en el panel)
 }
 const {
+  noindex = false,
+  sinBotonWhatsApp = false,
   titulo = `${negocio.nombreCorto} | Veterinaria en Riohacha`,
   descripcion = 'Consultas, cirugía, hospitalización, radiografía, ecografía, peluquería, guardería y pet shop en Riohacha, La Guajira. Agenda por WhatsApp.',
 } = Astro.props;
@@ -58,7 +62,7 @@ const nav = [
     <title>{titulo}</title>
     <meta name="description" content={descripcion} />
     <link rel="canonical" href={canonical} />
-    {negocio.esDemo && <meta name="robots" content="noindex, nofollow" />}
+    {(negocio.esDemo || noindex) && <meta name="robots" content="noindex, nofollow" />}
     <meta property="og:title" content={titulo} />
     <meta property="og:description" content={descripcion} />
     <meta property="og:type" content="website" />
@@ -116,13 +120,13 @@ const nav = [
     </footer>
 
     <!-- Botón flotante de WhatsApp (siempre a mano en el celular) -->
-    <a
+    {!sinBotonWhatsApp && <a
       href={enlaceWhatsApp('Hola, quiero información.')}
       class="fixed bottom-5 right-5 z-40 btn btn-whatsapp shadow-lg shadow-black/20"
       aria-label="Escribir por WhatsApp"
     >
       <IconoWhatsApp class="w-6 h-6" />
       <span class="hidden sm:inline">Escríbenos</span>
-    </a>
+    </a>}
   </body>
 </html>

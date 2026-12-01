@@ -1,0 +1,302 @@
+---
+import Base from '../layouts/Base.astro';
+import { negocio } from '../data/negocio';
+---
+<Base titulo={`Panel de citas | ${negocio.nombreCorto}`} noindex sinBotonWhatsApp>
+  <div class="contenedor py-12 max-w-4xl">
+
+    <!-- ─── INICIO DE SESIÓN ─── -->
+    <section id="vista-login" class="hidden max-w-md">
+      <h1 class="text-4xl md:text-5xl font-extrabold">Panel de citas</h1>
+      <p class="mt-3 text-gris">Solo para el personal de {negocio.nombreCorto}.</p>
+
+      <form id="form-login" class="mt-8 space-y-5">
+        <label class="block">
+          <span class="font-bold">Correo</span>
+          <input name="email" type="email" required autocomplete="username"
+            class="mt-1.5 w-full rounded-xl border-2 border-mar/20 px-4 py-3 focus:border-mar outline-none" />
+        </label>
+        <label class="block">
+          <span class="font-bold">Contraseña</span>
+          <input name="password" type="password" required autocomplete="current-password"
+            class="mt-1.5 w-full rounded-xl border-2 border-mar/20 px-4 py-3 focus:border-mar outline-none" />
+        </label>
+        <p id="error-login" role="alert" class="hidden rounded-xl bg-alerta/10 text-alerta font-bold px-4 py-3"></p>
+        <button id="boton-login" type="submit" class="btn bg-mar text-white hover:bg-mar-oscuro text-lg">Entrar</button>
+      </form>
+    </section>
+
+    <!-- ─── PANEL ─── -->
+    <section id="vista-panel" class="hidden">
+      <div class="flex flex-wrap items-baseline justify-between gap-4">
+        <h1 class="text-4xl md:text-5xl font-extrabold">Citas</h1>
+        <p class="text-gris">
+          <span id="nombre-personal"></span>{' · '}
+          <button id="boton-salir" type="button" class="font-bold text-mar underline underline-offset-4">Cerrar sesión</button>
+        </p>
+      </div>
+
+      <!-- Selector de día -->
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        <button id="dia-anterior" type="button" class="btn border-2 border-mar/25 hover:border-mar !px-4" aria-label="Día anterior">‹</button>
+        <input id="selector-dia" type="date" class="rounded-full border-2 border-mar/25 px-4 py-2.5 font-bold focus:border-mar outline-none" />
+        <button id="dia-siguiente" type="button" class="btn border-2 border-mar/25 hover:border-mar !px-4" aria-label="Día siguiente">›</button>
+        <button id="dia-hoy" type="button" class="font-bold text-mar underline underline-offset-4 ml-1">Hoy</button>
+        <button id="boton-actualizar" type="button" class="font-bold text-mar underline underline-offset-4 ml-auto">Actualizar</button>
+      </div>
+
+      <p id="titulo-dia" class="mt-6 font-display font-bold text-2xl first-letter:uppercase"></p>
+      <p id="resumen-dia" class="mt-1 text-gris"></p>
+
+      <p id="error-panel" role="alert" class="hidden mt-6 rounded-xl bg-alerta/10 text-alerta font-bold px-4 py-3"></p>
+      <ol id="lista-citas" class="mt-6 border-t-2 border-tinta"></ol>
+    </section>
+
+    <p id="cargando" class="text-gris">Cargando…</p>
+  </div>
+
+  <!-- Modal de confirmación. <dialog> es HTML nativo: cierra con Esc,
+       mantiene el foco dentro y oscurece el fondo (::backdrop). -->
+  <dialog id="modal-cancelar"
+    class="m-auto w-[min(26rem,calc(100%-2rem))] rounded-3xl p-0 text-tinta shadow-2xl backdrop:bg-tinta/50">
+    <form method="dialog" class="p-6 sm:p-7">
+      <h2 class="text-2xl font-bold">¿Cancelar esta cita?</h2>
+      <p id="modal-texto" class="mt-3 text-gris"></p>
+      <p class="mt-2 text-gris">La hora quedará libre para otros clientes.</p>
+      <div class="mt-7 flex flex-wrap-reverse justify-end gap-3">
+        <button value="no" class="rounded-full px-5 py-2.5 font-bold border-2 border-mar/25 hover:border-mar" autofocus>
+          No, mantenerla
+        </button>
+        <button value="si" class="rounded-full px-5 py-2.5 font-bold bg-alerta text-white hover:bg-alerta/90">
+          Sí, cancelar
+        </button>
+      </div>
+    </form>
+  </dialog>
+</Base>
+
+<script>
+  import { supabase } from '../lib/supabase';
+
+  const ZONA = 'America/Bogota';
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const vistaLogin = $('vista-login');
+  const vistaPanel = $('vista-panel');
+  const cargando = $('cargando');
+  const selectorDia = $<HTMLInputElement>('selector-dia');
+  const lista = $('lista-citas');
+
+  type Cita = {
+    id: string;
+    inicio: string;
+    fin: string;
+    estado: 'pendiente' | 'confirmada' | 'atendida' | 'cancelada';
+    nombre_cliente: string;
+    whatsapp: string;
+    nombre_mascota: string;
+    especie: string;
+    notas: string | null;
+    servicios: { nombre: string } | null;
+  };
+
+  // ── utilidades de fecha (hora de Colombia) ──
+  const hoyISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date());
+  const sumarDias = (iso: string, n: number) => {
+    const d = new Date(iso + 'T12:00:00-05:00');
+    d.setUTCDate(d.getUTCDate() + n);
+    return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(d);
+  };
+  const hora = (iso: string) =>
+    new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
+  const fechaLarga = (iso: string) =>
+    new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso)).replace(',', '');
+
+  // ── vistas ──
+  function mostrar(vista: 'login' | 'panel') {
+    cargando.classList.add('hidden');
+    vistaLogin.classList.toggle('hidden', vista !== 'login');
+    vistaPanel.classList.toggle('hidden', vista !== 'panel');
+  }
+  function errorEn(id: string, msg: string | null) {
+    const el = $(id);
+    el.textContent = msg ?? '';
+    el.classList.toggle('hidden', !msg);
+  }
+
+  // ── sesión ──
+  // Tener cuenta no basta: además hay que estar en la tabla "personal".
+  async function entrarAlPanel() {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return mostrar('login');
+
+    const { data: yo } = await supabase.from('personal').select('nombre').eq('user_id', user.id).maybeSingle();
+    if (!yo) {
+      await supabase.auth.signOut();
+      mostrar('login');
+      return errorEn('error-login', 'Tu cuenta no tiene acceso al panel. Pídele acceso al administrador.');
+    }
+    $('nombre-personal').textContent = yo.nombre;
+    mostrar('panel');
+    if (!selectorDia.value) selectorDia.value = hoyISO();
+    cargarCitas();
+  }
+
+  $<HTMLFormElement>('form-login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorEn('error-login', null);
+    const datos = new FormData(e.target as HTMLFormElement);
+    const boton = $<HTMLButtonElement>('boton-login');
+    boton.disabled = true;
+    const { error } = await supabase.auth.signInWithPassword({
+      email: String(datos.get('email')),
+      password: String(datos.get('password')),
+    });
+    boton.disabled = false;
+    if (error) return errorEn('error-login', 'Correo o contraseña incorrectos.');
+    entrarAlPanel();
+  });
+
+  $('boton-salir').addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    lista.replaceChildren();
+    mostrar('login');
+  });
+
+  // ── citas del día ──
+  async function cargarCitas() {
+    errorEn('error-panel', null);
+    const dia = selectorDia.value;
+    $('titulo-dia').textContent = fechaLarga(dia + 'T12:00:00-05:00');
+
+    // Colombia no tiene horario de verano: el día va de 00:00 a 24:00 en -05:00
+    const { data, error } = await supabase
+      .from('citas')
+      .select('id, inicio, fin, estado, nombre_cliente, whatsapp, nombre_mascota, especie, notas, servicios(nombre)')
+      .gte('inicio', `${dia}T00:00:00-05:00`)
+      .lt('inicio', `${sumarDias(dia, 1)}T00:00:00-05:00`)
+      .order('inicio');
+
+    if (error) return errorEn('error-panel', 'No pudimos cargar las citas. Revisa tu conexión y pulsa Actualizar.');
+    pintarCitas(data as unknown as Cita[]);
+  }
+
+  const estilosEstado: Record<Cita['estado'], string> = {
+    pendiente: 'bg-sol-claro text-tinta',
+    confirmada: 'bg-mar text-white',
+    atendida: 'bg-mar-claro text-mar-oscuro',
+    cancelada: 'bg-alerta/10 text-alerta line-through',
+  };
+
+  // Crea un elemento con texto. IMPORTANTE: usamos textContent, nunca innerHTML,
+  // con datos que escribió un cliente. Si alguien pone código en su nombre,
+  // se muestra como texto y no se ejecuta (evita ataques XSS).
+  function el(tag: string, clase: string, texto?: string) {
+    const e = document.createElement(tag);
+    e.className = clase;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  }
+
+  function mensajeWhatsApp(c: Cita) {
+    const servicio = c.servicios?.nombre ?? 'cita';
+    const cuando = `el ${fechaLarga(c.inicio)} a las ${hora(c.inicio)}`;
+    const nombre = c.nombre_cliente.split(' ')[0];
+    if (c.estado === 'cancelada') {
+      return `Hola ${nombre}, te escribimos de Villa Afghan: tu ${servicio.toLowerCase()} para ${c.nombre_mascota} ${cuando} quedó cancelada. ¿Quieres que busquemos otra hora?`;
+    }
+    return `Hola ${nombre}, te confirmamos tu ${servicio.toLowerCase()} para ${c.nombre_mascota} ${cuando} en Villa Afghan. ¡Te esperamos!`;
+  }
+
+  function pintarCitas(citas: Cita[]) {
+    const activas = citas.filter((c) => c.estado === 'pendiente' || c.estado === 'confirmada').length;
+    const pendientes = citas.filter((c) => c.estado === 'pendiente').length;
+    $('resumen-dia').textContent = citas.length === 0
+      ? 'No hay citas este día.'
+      : `${citas.length} cita${citas.length === 1 ? '' : 's'} · ${activas} activa${activas === 1 ? '' : 's'} · ${pendientes} por confirmar`;
+
+    lista.replaceChildren(
+      ...citas.map((c) => {
+        const li = el('li', 'border-b border-mar/15 py-5 grid gap-3 sm:grid-cols-[7rem_1fr]');
+
+        // Hora
+        const colHora = el('div', '');
+        colHora.append(el('p', 'font-display font-bold text-2xl', hora(c.inicio)), el('p', 'text-sm text-gris', `hasta ${hora(c.fin)}`));
+
+        // Detalle
+        const det = el('div', '');
+        const fila = el('div', 'flex flex-wrap items-center gap-2');
+        fila.append(
+          el('span', 'font-bold text-xl', c.servicios?.nombre ?? '—'),
+          el('span', `rounded-full px-3 py-0.5 text-sm font-bold ${estilosEstado[c.estado]}`, c.estado),
+        );
+        det.append(
+          fila,
+          el('p', 'mt-1', `${c.nombre_mascota} (${c.especie}) · ${c.nombre_cliente} · ${c.whatsapp.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3')}`),
+        );
+        if (c.notas) det.append(el('p', 'mt-1 text-gris italic', `“${c.notas}”`));
+
+        // Acciones
+        const acciones = el('div', 'mt-3 flex flex-wrap items-center gap-2');
+        const accion = (texto: string, nuevo: Cita['estado'], clase: string) => {
+          const b = el('button', `rounded-full px-4 py-1.5 font-bold border-2 ${clase}`, texto) as HTMLButtonElement;
+          b.type = 'button';
+          b.addEventListener('click', () => cambiarEstado(c, nuevo, b));
+          acciones.append(b);
+        };
+        if (c.estado === 'pendiente') accion('Confirmar', 'confirmada', 'bg-mar border-mar text-white hover:bg-mar-oscuro');
+        if (c.estado === 'confirmada') accion('Marcar atendida', 'atendida', 'border-mar text-mar hover:bg-mar-claro');
+        if (c.estado === 'pendiente' || c.estado === 'confirmada') accion('Cancelar', 'cancelada', 'border-alerta/40 text-alerta hover:bg-alerta/10');
+
+        if (c.estado !== 'atendida') {
+          const wa = el('a', 'font-bold text-[#1f8f4e] underline underline-offset-4 ml-1',
+            c.estado === 'cancelada' ? 'Avisar cancelación por WhatsApp' : 'Escribir por WhatsApp') as HTMLAnchorElement;
+          wa.href = `https://wa.me/57${c.whatsapp}?text=${encodeURIComponent(mensajeWhatsApp(c))}`;
+          wa.target = '_blank';
+          wa.rel = 'noopener';
+          acciones.append(wa);
+        }
+        det.append(acciones);
+
+        li.append(colHora, det);
+        return li;
+      }),
+    );
+  }
+
+  // Abre el modal y espera la respuesta. Devuelve true si eligió "Sí, cancelar".
+  // Esc o clic en "No" devuelven false.
+  const modal = $<HTMLDialogElement>('modal-cancelar');
+  function confirmarCancelacion(c: Cita): Promise<boolean> {
+    $('modal-texto').textContent = `${c.servicios?.nombre ?? 'Cita'} de ${c.nombre_mascota}, a las ${hora(c.inicio)}`;
+    modal.returnValue = '';
+    modal.showModal();
+    return new Promise((resolver) => {
+      modal.addEventListener('close', () => resolver(modal.returnValue === 'si'), { once: true });
+    });
+  }
+  // Clic en el fondo oscuro también cierra (como "No")
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) modal.close('no');
+  });
+
+  async function cambiarEstado(c: Cita, nuevo: Cita['estado'], boton: HTMLButtonElement) {
+    if (nuevo === 'cancelada' && !(await confirmarCancelacion(c))) return;
+    boton.disabled = true;
+    const { error } = await supabase.from('citas').update({ estado: nuevo }).eq('id', c.id);
+    if (error) {
+      boton.disabled = false;
+      return errorEn('error-panel', 'No se pudo cambiar el estado. Intenta de nuevo.');
+    }
+    cargarCitas();
+  }
+
+  // ── navegación entre días ──
+  selectorDia.addEventListener('change', cargarCitas);
+  $('dia-anterior').addEventListener('click', () => { selectorDia.value = sumarDias(selectorDia.value, -1); cargarCitas(); });
+  $('dia-siguiente').addEventListener('click', () => { selectorDia.value = sumarDias(selectorDia.value, 1); cargarCitas(); });
+  $('dia-hoy').addEventListener('click', () => { selectorDia.value = hoyISO(); cargarCitas(); });
+  $('boton-actualizar').addEventListener('click', cargarCitas);
+
+  entrarAlPanel();
+</script>
