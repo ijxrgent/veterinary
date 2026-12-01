@@ -6,7 +6,7 @@ Sitio estático hecho con **Astro** y **Tailwind CSS**. Tiene la página de inic
 
 ```bash
 npm install
-npm run dev        # abre http://localhost:4321
+npm run dev        # abre http://localhost:4321 local
 npm run build      # genera la carpeta dist/ (esto es lo que se sube a AWS)
 ```
 
