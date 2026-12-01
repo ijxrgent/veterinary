@@ -1,0 +1,321 @@
+---
+import Base from '../layouts/Base.astro';
+import IconoWhatsApp from '../components/IconoWhatsApp.astro';
+import { negocio, enlaceWhatsApp } from '../data/negocio';
+---
+<Base
+  titulo={`Agendar cita | ${negocio.nombreCorto}`}
+  descripcion="Agenda en línea consulta, peluquería, profilaxis, radiografía o ecografía para tu mascota en Riohacha."
+>
+  <section class="bg-mar text-white">
+    <div class="contenedor py-12 md:py-16">
+      <h1 class="text-5xl md:text-6xl font-extrabold">Agenda tu cita</h1>
+      <p class="mt-4 text-xl text-white/85 texto-largo">
+        Escoge el servicio, el día y una hora libre. Te confirmamos por WhatsApp.
+      </p>
+    </div>
+  </section>
+
+  <div class="contenedor pt-12 max-w-3xl">
+    <form id="form-cita" class="space-y-12" novalidate>
+
+      <!-- 1. Servicio -->
+      <fieldset>
+        <legend class="text-2xl font-bold"><span class="text-mar">1.</span> ¿Qué necesita tu mascota?</legend>
+        <div id="lista-servicios" class="mt-4 flex flex-wrap gap-2.5" aria-live="polite">
+          <p class="text-gris">Cargando servicios…</p>
+        </div>
+        <p class="mt-3 text-sm text-gris">
+          ¿Cirugía, hospitalización o guardería?{' '}
+          <a class="underline underline-offset-4 text-mar font-bold" href={enlaceWhatsApp('Hola, quiero información sobre cirugía, hospitalización o guardería.')} target="_blank" rel="noopener">Escríbenos por WhatsApp</a>.
+        </p>
+      </fieldset>
+
+      <!-- 2. Día (min-w-0: sin esto, un fieldset se estira y la fila de días desborda la pantalla) -->
+      <fieldset class="min-w-0">
+        <legend class="text-2xl font-bold"><span class="text-mar">2.</span> Escoge el día</legend>
+        <div id="lista-dias" class="mt-4 flex gap-2.5 overflow-x-auto pb-2 -mx-1 px-1"></div>
+      </fieldset>
+
+      <!-- 3. Hora -->
+      <fieldset>
+        <legend class="text-2xl font-bold"><span class="text-mar">3.</span> Escoge la hora</legend>
+        <div id="lista-horas" class="mt-4 flex flex-wrap gap-2.5" aria-live="polite">
+          <p class="text-gris">Primero escoge un servicio y un día.</p>
+        </div>
+      </fieldset>
+
+      <!-- 4. Datos -->
+      <fieldset class="space-y-5">
+        <legend class="text-2xl font-bold"><span class="text-mar">4.</span> Tus datos</legend>
+
+        <div class="grid gap-5 sm:grid-cols-2">
+          <label class="block">
+            <span class="font-bold">Tu nombre</span>
+            <input name="nombre_cliente" required minlength="2" maxlength="80" autocomplete="name"
+              class="mt-1.5 w-full rounded-xl border-2 border-mar/20 px-4 py-3 focus:border-mar outline-none" />
+          </label>
+          <label class="block">
+            <span class="font-bold">WhatsApp</span>
+            <input name="whatsapp" required inputmode="numeric" autocomplete="tel-national" placeholder="300 123 4567"
+              class="mt-1.5 w-full rounded-xl border-2 border-mar/20 px-4 py-3 focus:border-mar outline-none" />
+          </label>
+          <label class="block">
+            <span class="font-bold">Nombre de tu mascota</span>
+            <input name="nombre_mascota" required maxlength="40"
+              class="mt-1.5 w-full rounded-xl border-2 border-mar/20 px-4 py-3 focus:border-mar outline-none" />
+          </label>
+          <label class="block">
+            <span class="font-bold">Especie</span>
+            <select name="especie" required
+              class="mt-1.5 w-full rounded-xl border-2 border-mar/20 px-4 py-3 bg-white focus:border-mar outline-none">
+              <option value="perro">Perro</option>
+              <option value="gato">Gato</option>
+              <option value="otro">Otro</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="block">
+          <span class="font-bold">Algo que debamos saber</span> <span class="text-gris">(opcional)</span>
+          <textarea name="notas" maxlength="300" rows="3" placeholder="Ej.: es nervioso con el secador"
+            class="mt-1.5 w-full rounded-xl border-2 border-mar/20 px-4 py-3 focus:border-mar outline-none"></textarea>
+        </label>
+
+        <label class="flex gap-3 items-start">
+          <input type="checkbox" name="acepta_datos" required class="mt-1.5 w-5 h-5 accent-mar shrink-0" />
+          <span>
+            Autorizo el tratamiento de mis datos según la{' '}
+            <a href="/politica-de-datos" target="_blank" class="underline underline-offset-4 text-mar font-bold">política de datos</a>.
+          </span>
+        </label>
+      </fieldset>
+
+      <div>
+        <p id="mensaje-error" role="alert" class="hidden mb-4 rounded-xl bg-alerta/10 text-alerta font-bold px-4 py-3"></p>
+        <button id="boton-enviar" type="submit" class="btn bg-mar text-white hover:bg-mar-oscuro text-lg disabled:opacity-60">
+          Pedir la cita
+        </button>
+      </div>
+    </form>
+
+    <!-- Confirmación (se muestra al guardar) -->
+    <div id="confirmacion" class="hidden" tabindex="-1">
+      <h2 class="text-4xl font-extrabold">¡Listo, recibimos tu cita!</h2>
+      <p id="resumen" class="mt-4 text-xl"></p>
+      <p class="mt-3 text-gris texto-largo">
+        Está <strong>pendiente</strong>: te escribiremos por WhatsApp para confirmarla.
+        Si quieres, avísanos ya mismo:
+      </p>
+      <div class="mt-6 flex flex-wrap gap-4 items-center">
+        <a id="whatsapp-confirmar" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp text-lg">
+          <IconoWhatsApp class="w-6 h-6" /> Avisar por WhatsApp
+        </a>
+        <a href="/citas" class="font-bold text-mar underline underline-offset-4">Agendar otra cita</a>
+      </div>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { supabase } from '../lib/supabase';
+  import { enlaceWhatsApp } from '../data/negocio';
+
+  const ZONA = 'America/Bogota';
+  const DIAS_A_MOSTRAR = 14;
+
+  const form = document.getElementById('form-cita') as HTMLFormElement;
+  const listaServicios = document.getElementById('lista-servicios')!;
+  const listaDias = document.getElementById('lista-dias')!;
+  const listaHoras = document.getElementById('lista-horas')!;
+  const errorBox = document.getElementById('mensaje-error')!;
+  const boton = document.getElementById('boton-enviar') as HTMLButtonElement;
+
+  type Servicio = { slug: string; nombre: string; duracion_minutos: number };
+  let servicios: Servicio[] = [];
+  let servicio: string | null = new URLSearchParams(location.search).get('servicio');
+  let dia: string | null = null;     // 'YYYY-MM-DD' en hora de Colombia
+  let hora: string | null = null;    // timestamptz que devuelve Supabase
+
+  // ── utilidades de fecha (siempre en hora de Colombia) ──
+  const fechaISO = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(d); // 2026-12-03
+  const formatoDia = (d: Date) => ({
+    semana: new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, weekday: 'short' }).format(d).replace('.', ''),
+    numero: new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, day: 'numeric' }).format(d),
+    mes: new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, month: 'short' }).format(d).replace('.', ''),
+  });
+  const formatoHora = (iso: string) =>
+    new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
+  // "miércoles 2 de diciembre a las 11:00 a. m."
+  const formatoLargo = (iso: string) =>
+    new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso)).replace(',', '') +
+    ' a las ' + formatoHora(iso);
+
+  // Botón tipo "chip" reutilizable
+  function chip(texto: string, activo: boolean, alClic: () => void, extra = '') {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(activo));
+    b.className =
+      'rounded-full border-2 px-4 py-2 font-bold transition-colors ' +
+      (activo ? 'bg-mar border-mar text-white' : 'border-mar/25 hover:border-mar text-tinta') + ' ' + extra;
+    b.innerHTML = texto;
+    b.addEventListener('click', alClic);
+    return b;
+  }
+
+  function mostrarError(msg: string) {
+    errorBox.textContent = msg;
+    errorBox.classList.remove('hidden');
+  }
+  function limpiarError() {
+    errorBox.classList.add('hidden');
+  }
+
+  // ── 1. servicios (se leen de la base de datos) ──
+  async function cargarServicios() {
+    const { data, error } = await supabase.from('servicios').select('slug, nombre, duracion_minutos').order('nombre');
+    if (error || !data) {
+      listaServicios.innerHTML = '<p class="text-alerta font-bold">No pudimos cargar los servicios. Recarga la página o escríbenos por WhatsApp.</p>';
+      return;
+    }
+    servicios = data;
+    if (servicio && !servicios.some((s) => s.slug === servicio)) servicio = null;
+    pintarServicios();
+  }
+  function pintarServicios() {
+    listaServicios.replaceChildren(
+      ...servicios.map((s) =>
+        chip(`${s.nombre} <span class="font-normal opacity-75">· ${s.duracion_minutos} min</span>`, s.slug === servicio, () => {
+          servicio = s.slug;
+          hora = null;
+          pintarServicios();
+          cargarHoras();
+        }),
+      ),
+    );
+  }
+
+  // ── 2. días: los próximos 14 ──
+  function pintarDias() {
+    const hoy = new Date();
+    const botones = [];
+    for (let i = 0; i < DIAS_A_MOSTRAR; i++) {
+      const d = new Date(hoy.getTime() + i * 86_400_000);
+      const iso = fechaISO(d);
+      const f = formatoDia(d);
+      const etiqueta = i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : f.semana;
+      botones.push(
+        chip(
+          `<span class="block text-xs font-normal capitalize">${etiqueta}</span><span class="block text-xl leading-tight">${f.numero}</span><span class="block text-xs font-normal">${f.mes}</span>`,
+          iso === dia,
+          () => {
+            dia = iso;
+            hora = null;
+            pintarDias();
+            cargarHoras();
+          },
+          'shrink-0 min-w-[4.5rem] !rounded-2xl text-center',
+        ),
+      );
+    }
+    listaDias.replaceChildren(...botones);
+  }
+
+  // ── 3. horas libres (función horas_disponibles de Supabase) ──
+  async function cargarHoras() {
+    if (!servicio || !dia) return;
+    listaHoras.innerHTML = '<p class="text-gris">Buscando horas libres…</p>';
+    const { data, error } = await supabase.rpc('horas_disponibles', { p_servicio: servicio, p_dia: dia });
+    if (error) {
+      listaHoras.innerHTML = '<p class="text-alerta font-bold">No pudimos cargar las horas. Intenta de nuevo.</p>';
+      return;
+    }
+    const horas = (data as { inicio: string }[]).map((h) => h.inicio);
+    if (horas.length === 0) {
+      listaHoras.innerHTML = '<p class="text-gris">No quedan horas libres ese día. Prueba con otro.</p>';
+      return;
+    }
+    listaHoras.replaceChildren(
+      ...horas.map((h) =>
+        chip(formatoHora(h), h === hora, () => {
+          hora = h;
+          cargarHorasSinRed(horas);
+        }),
+      ),
+    );
+  }
+  // Repinta las horas ya cargadas (al seleccionar una, sin volver a consultar)
+  function cargarHorasSinRed(horas: string[]) {
+    listaHoras.replaceChildren(...horas.map((h) => chip(formatoHora(h), h === hora, () => { hora = h; cargarHorasSinRed(horas); })));
+  }
+
+  // ── 4. enviar ──
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    limpiarError();
+
+    const datos = new FormData(form);
+    const whatsapp = String(datos.get('whatsapp') ?? '').replace(/\D/g, '').replace(/^57(?=3\d{9}$)/, '');
+
+    // Validaciones amables (la base de datos vuelve a validar todo igual)
+    if (!servicio) return mostrarError('Escoge un servicio.');
+    if (!dia) return mostrarError('Escoge un día.');
+    if (!hora) return mostrarError('Escoge una hora.');
+    if (String(datos.get('nombre_cliente') ?? '').trim().length < 2) return mostrarError('Escribe tu nombre.');
+    if (!/^3\d{9}$/.test(whatsapp)) return mostrarError('Escribe un celular de 10 dígitos que empiece por 3.');
+    if (!String(datos.get('nombre_mascota') ?? '').trim()) return mostrarError('Escribe el nombre de tu mascota.');
+    if (!datos.get('acepta_datos')) return mostrarError('Para agendar debes autorizar el tratamiento de tus datos.');
+
+    boton.disabled = true;
+    boton.textContent = 'Enviando…';
+
+    // OJO: sin .select() al final. El público puede CREAR citas pero no LEERLAS,
+    // así que si pidiéramos la fila de vuelta, RLS lo bloquearía.
+    const { error } = await supabase.from('citas').insert({
+      servicio_slug: servicio,
+      inicio: hora,
+      nombre_cliente: String(datos.get('nombre_cliente')).trim(),
+      whatsapp,
+      nombre_mascota: String(datos.get('nombre_mascota')).trim(),
+      especie: datos.get('especie'),
+      notas: String(datos.get('notas') ?? '').trim() || null,
+      acepta_datos: true,
+    });
+
+    boton.disabled = false;
+    boton.textContent = 'Pedir la cita';
+
+    if (error) {
+      if (error.code === '23P01') {
+        // La regla "sin_cruces": alguien tomó esa hora mientras llenabas el formulario
+        mostrarError('Esa hora se acaba de ocupar. Escoge otra, por favor.');
+        hora = null;
+        cargarHoras();
+      } else if (error.code === 'P0001') {
+        // Mensajes de nuestro trigger (horario, anti-spam…)
+        mostrarError(error.message);
+      } else {
+        mostrarError('No pudimos guardar la cita. Revisa los datos o escríbenos por WhatsApp.');
+      }
+      return;
+    }
+
+    // Éxito
+    const s = servicios.find((x) => x.slug === servicio)!;
+    const mascota = String(datos.get('nombre_mascota')).trim();
+    const cuando = formatoLargo(hora);
+    document.getElementById('resumen')!.innerHTML = `<strong>${s.nombre}</strong> para <strong>${mascota.replace(/</g, '&lt;')}</strong>, el ${cuando}`;
+    (document.getElementById('whatsapp-confirmar') as HTMLAnchorElement).href = enlaceWhatsApp(
+      `Hola, acabo de agendar en la web: ${s.nombre} para ${mascota}, el ${cuando}, a nombre de ${String(datos.get('nombre_cliente')).trim()}.`,
+    );
+    form.classList.add('hidden');
+    const conf = document.getElementById('confirmacion')!;
+    conf.classList.remove('hidden');
+    conf.focus();
+    window.scrollTo({ top: 0 });
+  });
+
+  pintarDias();
+  cargarServicios();
+</script>

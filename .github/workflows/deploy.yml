@@ -35,6 +35,11 @@ jobs:
 
       - name: Construir la web
         run: npm run build
+        env:
+          # Conexión con Supabase. La clave publishable es pública (va en el navegador),
+          # por eso se guarda como Variable y no como Secret.
+          PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL }}
+          PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
 
       # 4. Inicia sesión en AWS con el usuario de despliegue
       - name: Conectar con AWS

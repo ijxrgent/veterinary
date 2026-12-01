@@ -1,13 +1,14 @@
 ---
 import Base from '../../layouts/Base.astro';
 import IconoWhatsApp from '../../components/IconoWhatsApp.astro';
-import { servicios, grupos, enlaceWhatsApp, type Servicio } from '../../data/negocio';
+import { servicios, grupos, enlaceWhatsApp, serviciosAgendables, type Servicio } from '../../data/negocio';
 
 // Astro genera una página estática por cada servicio
 export function getStaticPaths() {
   return servicios.map((s) => ({ params: { slug: s.slug }, props: { s } }));
 }
 const { s } = Astro.props as { s: Servicio };
+const agendable = serviciosAgendables.includes(s.slug);
 const otros = servicios.filter((o) => o.slug !== s.slug && o.grupo === s.grupo).slice(0, 3);
 ---
 <Base titulo={`${s.nombre} en Riohacha | Veterinaria`} descripcion={s.resumen}>
@@ -20,10 +21,15 @@ const otros = servicios.filter((o) => o.slug !== s.slug && o.grupo === s.grupo).
       </nav>
       <h1 class="mt-4 text-5xl md:text-7xl font-extrabold">{s.nombre}</h1>
       <p class="mt-4 text-xl text-white/85 texto-largo">{s.resumen}</p>
-      <a href={enlaceWhatsApp(s.mensaje)} class="btn btn-whatsapp text-lg mt-8" target="_blank" rel="noopener">
-        <IconoWhatsApp class="w-6 h-6" />
-        {s.grupo === 'tienda' ? 'Preguntar por un producto' : 'Agendar por WhatsApp'}
-      </a>
+      <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+        {agendable && (
+          <a href={`/citas?servicio=${s.slug}`} class="btn btn-claro text-lg">Agendar en línea</a>
+        )}
+        <a href={enlaceWhatsApp(s.mensaje)} class={agendable ? 'font-bold underline underline-offset-4 decoration-sol decoration-2 inline-flex items-center gap-2' : 'btn btn-whatsapp text-lg'} target="_blank" rel="noopener">
+          <IconoWhatsApp class="w-6 h-6" />
+          {s.grupo === 'tienda' ? 'Preguntar por un producto' : agendable ? 'o escríbenos por WhatsApp' : 'Agendar por WhatsApp'}
+        </a>
+      </div>
     </div>
   </section>
 

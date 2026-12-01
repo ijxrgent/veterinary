@@ -41,6 +41,9 @@ export function enlaceWhatsApp(mensaje: string) {
   return `https://wa.me/${negocio.whatsapp}?text=${encodeURIComponent(mensaje)}`;
 }
 
+// Servicios que se pueden agendar en línea (deben coincidir con la tabla "servicios" de Supabase)
+export const serviciosAgendables = ['consultas', 'imagenes-diagnosticas', 'profilaxis', 'peluqueria'];
+
 export type Servicio = {
   slug: string;
   nombre: string;
@@ -188,7 +191,7 @@ export const nosotros = {
 
 export const preguntasFrecuentes = [
   { p: '¿Atienden perros y gatos?', r: 'Sí, atendemos perros y gatos. Si tienes otra especie, escríbenos y te decimos si podemos ayudarte.' },
-  { p: '¿Cómo pido una cita?', r: 'Por WhatsApp. Escoge el servicio en esta página y se abre el chat con el mensaje listo.' },
+  { p: '¿Cómo pido una cita?', r: 'En la página Agendar cita escoges el servicio, el día y una hora libre. También puedes pedirla por WhatsApp.' },
   { p: '¿Qué medios de pago reciben?', r: 'Efectivo, transferencia y tarjeta. (Confirmar con el negocio.)' },
   { p: '¿Atienden urgencias?', r: 'En horario de atención, sí. Pronto tendremos servicio de urgencias 24 horas.' },
 ];
