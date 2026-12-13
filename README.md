@@ -4,7 +4,7 @@ Propuesta de sitio web con agendamiento de citas en línea para una clínica vet
 
 > **Estado:** propuesta / demo. La web muestra una franja de "Propuesta de diseño" y no se indexa en buscadores (`noindex`) hasta que el negocio la apruebe.
 
-**Demo:** [URL de CloudFront](https://TU-DISTRIBUCION.cloudfront.net)
+**Demo:** [URL de CloudFront](https://dz9ogl1eck6q1.cloudfront.net/)
 
 ---
 
@@ -56,7 +56,8 @@ flowchart LR
 | Frontend | Astro, Tailwind CSS, TypeScript |
 | Hosting | AWS S3 + CloudFront (OAC, CloudFront Functions) |
 | Infraestructura como código | Terraform (proveedor AWS 6.x) |
-| CI/CD | GitHub Actions (validar → construir → desplegar) |
+| CI/CD | GitHub Actions (validar + seguridad → construir → desplegar) |
+| Seguridad | Dependabot, CodeQL, secret scanning con push protection, Trivy (IaC) |
 | Base de datos y autenticación | Supabase (PostgreSQL, Row Level Security, triggers) |
 
 ## Base de datos y reglas de negocio
@@ -122,11 +123,12 @@ Para que las citas funcionen, crea un proyecto en Supabase y corre `supabase/01_
 
 ## Despliegue
 
-El pipeline [`deploy.yml`](.github/workflows/deploy.yml) tiene tres jobs encadenados. Si uno falla, los siguientes no se ejecutan:
+El pipeline [`deploy.yml`](.github/workflows/deploy.yml) tiene cuatro jobs. Si uno falla, los siguientes no se ejecutan:
 
 | Job | Qué hace | Cuándo corre |
 |---|---|---|
 | **Validar** | `astro check` (tipos), `terraform fmt -check` y `terraform validate` | Pull requests y push a `main` |
+| **Seguridad** | Trivy escanea Terraform en busca de configuraciones inseguras y publica los hallazgos en la pestaña *Security* | Pull requests y push a `main`, en paralelo con *Validar* |
 | **Construir** | `npm run build` y guarda `dist/` como artefacto | Pull requests y push a `main` |
 | **Desplegar** | Descarga el artefacto, `aws s3 sync --delete` e invalidación de CloudFront | Solo push a `main` |
 

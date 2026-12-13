@@ -1,6 +1,8 @@
 # Pipeline CI/CD de la web.
 #
-#   validar  →  construir  →  desplegar
+#   validar   ┐
+#             ├→  construir  →  desplegar
+#   seguridad ┘
 #
 # - En un pull request: solo valida y construye (para revisar antes del merge).
 # - En un push a main: valida, construye y, si todo pasó, publica en AWS.
@@ -61,10 +63,53 @@ jobs:
           terraform init -backend=false -input=false
           terraform validate
 
+  # ─── 1b. SEGURIDAD: escanea Terraform en busca de configuraciones inseguras ──
+  # Corre en paralelo con "validar". Por ahora SOLO REPORTA (exit-code 0):
+  # primero revisamos los hallazgos; cuando estén resueltos o aceptados,
+  # lo cambiamos a exit-code 1 para que bloquee el pipeline.
+  seguridad:
+    name: Seguridad (Trivy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # para publicar los resultados en la pestaña Security
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v7
+
+      # Resultados legibles en el log de este paso
+      - name: Escanear Terraform (tabla)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra
+          format: table
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          exit-code: 0
+
+      # Los mismos resultados en formato SARIF, para la pestaña Security
+      - name: Escanear Terraform (SARIF)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra
+          format: sarif
+          output: trivy-infra.sarif
+          exit-code: 0
+          skip-setup-trivy: true # ya se instaló en el paso anterior
+
+      - name: Publicar en la pestaña Security
+        # En los PRs de Dependabot el token no puede escribir en Security
+        if: github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-infra.sarif
+          category: trivy-terraform
+
   # ─── 2. CONSTRUIR: genera la web y la guarda como artefacto ──
   construir:
     name: Construir
-    needs: validar # solo corre si "validar" pasó
+    needs: [validar, seguridad] # solo corre si los dos pasaron
     runs-on: ubuntu-latest
     steps:
       - name: Descargar código
