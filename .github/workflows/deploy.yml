@@ -1,47 +1,112 @@
-# Publica la web en AWS cada vez que haces git push a la rama main.
-name: Publicar en AWS
+# Pipeline CI/CD de la web.
+#
+#   validar  →  construir  →  desplegar
+#
+# - En un pull request: solo valida y construye (para revisar antes del merge).
+# - En un push a main: valida, construye y, si todo pasó, publica en AWS.
+# Si un job falla, los siguientes no se ejecutan.
+name: CI/CD
 
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch: # permite lanzarlo a mano desde GitHub o desde la extensión
 
-# Si haces dos push seguidos, cancela el despliegue viejo y deja solo el último
+# Si haces dos push seguidos a la misma rama, cancela la ejecución vieja
 concurrency:
-  group: deploy
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+permissions:
+  contents: read
 
+jobs:
+  # ─── 1. VALIDAR: revisa el código y la infraestructura ────────
+  validar:
+    name: Validar
+    runs-on: ubuntu-latest
     steps:
-      # 1. Descarga el código del repositorio en la máquina de GitHub
       - name: Descargar código
         uses: actions/checkout@v7
 
-      # 2. Instala Node.js (con caché de npm para que sea más rápido)
       - name: Instalar Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
-      # 3. Instala dependencias y construye la web (genera dist/)
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Revisa tipos de TypeScript y errores en los archivos .astro
+      - name: Revisar tipos (astro check)
+        run: npx astro check
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v4
+
+      # ¿Está bien formateado? Si no, falla y te dice qué archivo arreglar
+      # (en tu PC: "terraform fmt" dentro de infra/ lo arregla solo)
+      - name: Revisar formato de Terraform
+        working-directory: infra
+        run: terraform fmt -check -diff
+
+      # ¿Es una configuración válida? -backend=false: no necesita AWS ni el estado,
+      # solo descarga el plugin para revisar la sintaxis y las referencias.
+      - name: Validar Terraform
+        working-directory: infra
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  # ─── 2. CONSTRUIR: genera la web y la guarda como artefacto ──
+  construir:
+    name: Construir
+    needs: validar # solo corre si "validar" pasó
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v7
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
       - name: Instalar dependencias
         run: npm ci
 
       - name: Construir la web
         run: npm run build
         env:
-          # Conexión con Supabase. La clave publishable es pública (va en el navegador),
-          # por eso se guarda como Variable y no como Secret.
+          # La clave publishable es pública (va en el navegador): por eso es Variable y no Secret
           PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL }}
           PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
 
-      # 4. Inicia sesión en AWS con el usuario de despliegue
+      # Guarda dist/ para que el job de despliegue publique EXACTAMENTE lo que se construyó
+      - name: Guardar artefacto (dist/)
+        uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: dist/
+          retention-days: 7
+
+  # ─── 3. DESPLEGAR: publica en AWS (solo en push a main) ──────
+  desplegar:
+    name: Desplegar en AWS
+    needs: construir
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artefacto
+        uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: dist/
+
       - name: Conectar con AWS
         uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -49,10 +114,8 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # 5. Sube a S3 solo lo que cambió y borra lo que ya no existe
       - name: Subir a S3
         run: aws s3 sync dist/ s3://${{ vars.S3_BUCKET }} --delete
 
-      # 6. Le dice a CloudFront que bote sus copias viejas
       - name: Limpiar caché de CloudFront
         run: aws cloudfront create-invalidation --distribution-id ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }} --paths "/*"

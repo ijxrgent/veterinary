@@ -4,7 +4,7 @@ Propuesta de sitio web con agendamiento de citas en línea para una clínica vet
 
 > **Estado:** propuesta / demo. La web muestra una franja de "Propuesta de diseño" y no se indexa en buscadores (`noindex`) hasta que el negocio la apruebe.
 
-**Demo:** [URL de CloudFront](https://dz9ogl1eck6q1.cloudfront.net/)
+**Demo:** [URL de CloudFront](https://TU-DISTRIBUCION.cloudfront.net)
 
 ---
 
@@ -30,7 +30,7 @@ En Riohacha la mayoría de negocios no tiene página web: todo pasa por WhatsApp
 
 ```mermaid
 flowchart LR
-    Dev["git push a main"] --> GHA["GitHub Actions"]
+    Dev["git push a main"] --> GHA["GitHub Actions<br/>validar → construir → desplegar"]
     GHA -- "s3 sync<br/>(usuario IAM de mínimo privilegio)" --> S3[("S3 privado<br/>us-east-2")]
     GHA -- "invalidación de caché" --> CF
 
@@ -56,7 +56,7 @@ flowchart LR
 | Frontend | Astro, Tailwind CSS, TypeScript |
 | Hosting | AWS S3 + CloudFront (OAC, CloudFront Functions) |
 | Infraestructura como código | Terraform (proveedor AWS 6.x) |
-| CI/CD | GitHub Actions |
+| CI/CD | GitHub Actions (validar → construir → desplegar) |
 | Base de datos y autenticación | Supabase (PostgreSQL, Row Level Security, triggers) |
 
 ## Base de datos y reglas de negocio
@@ -90,7 +90,7 @@ La web es estática: son archivos HTML, CSS e imágenes que S3 entrega tal cual.
 ## Estructura del proyecto
 
 ```
-├── .github/workflows/deploy.yml   # CI/CD: build, subida a S3 e invalidación de caché
+├── .github/workflows/deploy.yml   # CI/CD: validar → construir → desplegar
 ├── infra/                         # Terraform: S3, CloudFront, OAC, función, IAM
 │   ├── main.tf
 │   └── agregar-index-html.js      # código de la CloudFront Function
@@ -122,7 +122,15 @@ Para que las citas funcionen, crea un proyecto en Supabase y corre `supabase/01_
 
 ## Despliegue
 
-Cada `git push` a `main` ejecuta [`deploy.yml`](.github/workflows/deploy.yml): instala dependencias, construye la web, la sube a S3 con `aws s3 sync --delete` e invalida la caché de CloudFront.
+El pipeline [`deploy.yml`](.github/workflows/deploy.yml) tiene tres jobs encadenados. Si uno falla, los siguientes no se ejecutan:
+
+| Job | Qué hace | Cuándo corre |
+|---|---|---|
+| **Validar** | `astro check` (tipos), `terraform fmt -check` y `terraform validate` | Pull requests y push a `main` |
+| **Construir** | `npm run build` y guarda `dist/` como artefacto | Pull requests y push a `main` |
+| **Desplegar** | Descarga el artefacto, `aws s3 sync --delete` e invalidación de CloudFront | Solo push a `main` |
+
+Desplegar el artefacto del job anterior, en vez de construir de nuevo, garantiza que se publica exactamente lo que se validó y se construyó.
 
 Configuración necesaria en GitHub (*Settings → Secrets and variables → Actions*):
 
@@ -156,7 +164,7 @@ Varios errores del camino enseñaron más que la documentación:
 ## Próximos pasos
 
 - [ ] Estado de Terraform remoto en S3, con bloqueo
-- [ ] Job de validaciones en el pipeline (`astro check`, `terraform fmt` y `validate`) antes del despliegue
+- [x] Job de validaciones en el pipeline (`astro check`, `terraform fmt` y `validate`) antes del despliegue
 - [ ] Cabeceras de seguridad (HSTS, CSP) con una response headers policy de CloudFront
 - [ ] Migraciones de Supabase aplicadas desde el pipeline
 - [ ] Dominio propio con certificado de ACM
