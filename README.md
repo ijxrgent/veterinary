@@ -1,103 +1,162 @@
-# Web veterinaria Riohacha (concepto de portafolio)
+# Villa Afghan · Web y sistema de citas para una clínica veterinaria
 
-Sitio estático hecho con **Astro** y **Tailwind CSS**. Tiene la página de inicio, una página por servicio, la política de datos y un botón de WhatsApp con el mensaje ya escrito según el servicio.
+Propuesta de sitio web con agendamiento de citas en línea para una clínica veterinaria de Riohacha (La Guajira, Colombia). Es un proyecto de portafolio construido como se haría en un entorno profesional: infraestructura como código, despliegue automático y reglas de negocio protegidas en la base de datos.
 
-## Correrlo en tu computador
+> **Estado:** propuesta / demo. La web muestra una franja de "Propuesta de diseño" y no se indexa en buscadores (`noindex`) hasta que el negocio la apruebe.
 
-```bash
-npm install
-npm run dev        # abre http://localhost:4321 local
-npm run build      # genera la carpeta dist/ (esto es lo que se sube a AWS)
-```
-
-## Dónde cambiar las cosas
-
-| Quiero cambiar…                               | Archivo                         |
-|-----------------------------------------------|---------------------------------|
-| Nombre, teléfono, WhatsApp, dirección, horario | `src/data/negocio.ts`           |
-| Servicios, textos, preguntas frecuentes       | `src/data/negocio.ts`           |
-| Colores y tipografías                         | `src/styles/global.css`         |
-| Encabezado, pie y botón flotante              | `src/layouts/Base.astro`        |
-| Página de inicio                              | `src/pages/index.astro`         |
-| Plantilla de cada servicio                    | `src/pages/servicios/[slug].astro` |
-
-Opciones clave en `negocio.ts`:
-- `esDemo: true` muestra la franja de "concepto de portafolio" y le dice a Google que **no** indexe la web. Ponlo en `false` solo cuando sea la web oficial.
-- `urgencias24h: false`: cuando arranque el servicio, cámbialo a `true` y aparece la franja roja con el botón para llamar.
-- Si cambias los horarios, ajusta también las horas del script "Abierto ahora" al final de `index.astro`.
-
-### Pendientes para que se vea profesional
-- [ ] Fotos reales del equipo y los pacientes (con permiso). Van en `src/assets/fotos/` (no en `public/`) para que Astro las optimice a AVIF/WebP.
-- [ ] Confirmar los medios de pago y los textos de cada servicio con la veterinaria.
-- [ ] Link real de Google Maps en `mapaUrl`.
+**Demo:** [URL de CloudFront](https://dz9ogl1eck6q1.cloudfront.net/)
 
 ---
 
-# Publicarla en AWS (guía desde cero)
+## Por qué existe
 
-La idea: **S3** guarda los archivos de `dist/` y **CloudFront** los sirve rápido y con HTTPS. Para una web pequeña cuesta centavos al mes, pero sigue el paso 0 sí o sí.
+En Riohacha la mayoría de negocios no tiene página web: todo pasa por WhatsApp. Pero alguien que acaba de llegar a la ciudad no conoce su Instagram ni su número, así que lo primero que hace es buscar en Google. Este proyecto le da a la clínica presencia en buscadores y una forma de recibir citas sin depender de que alguien conteste el chat.
 
-## Paso 0: protege tu bolsillo (no te lo saltes)
-1. Crea la cuenta en aws.amazon.com (pide tarjeta).
-2. Activa **MFA** en el usuario root (el correo con el que te registraste).
-3. Ve a **Billing → Budgets** y crea un presupuesto de **USD 5** con alerta a tu correo. Si algo se sale de control, te enteras.
-4. Escoge la región **us-east-1 (N. Virginia)** para todo. Es la más barata y la que CloudFront necesita para los certificados.
+## Funcionalidades
 
-## Paso 1: un usuario para trabajar (no uses root)
-1. Entra a **IAM → Users → Create user** (por ejemplo `jurgen-dev`).
-2. Para aprender, dale la política `AdministratorAccess`. Más adelante la restringes, y eso también es parte de aprender.
-3. Crea una **Access key** para la CLI y guárdala bien. Nunca la subas a GitHub.
-4. Instala la AWS CLI y configúrala:
-   ```bash
-   aws configure
-   # Access key, Secret key, región: us-east-1, formato: json
-   aws sts get-caller-identity   # si te muestra tu usuario, funciona
-   ```
+**Para el cliente**
+- Inicio con un selector de servicios que abre WhatsApp con el mensaje ya escrito
+- Horario de atención con el aviso de **"Abierto ahora / Cerrado ahora"** en hora de Colombia
+- Una página por cada servicio (consulta, imágenes diagnósticas, cirugía, profilaxis, peluquería, guardería, hospitalización, pet shop)
+- **Agendamiento en línea** (`/citas`): servicio, día, solo las horas libres y datos del cliente
+- Política de tratamiento de datos (Ley 1581 de 2012)
 
-## Paso 2: el bucket de S3
-1. **S3 → Create bucket**, con un nombre único (por ejemplo `vet-riohacha-jurgen`).
-2. Deja **activado** "Block all public access". Nadie entra directo al bucket; solo CloudFront.
-3. Sube la web:
-   ```bash
-   npm run build
-   aws s3 sync dist/ s3://vet-riohacha-jurgen --delete
-   ```
+**Para el personal de la clínica**
+- **Panel privado** (`/panel`) con inicio de sesión
+- Citas por día; confirmar, marcar como atendida o cancelar
+- Botón de WhatsApp con el mensaje de confirmación o cancelación listo para el cliente
 
-## Paso 3: CloudFront (el CDN con HTTPS)
-1. **CloudFront → Create distribution**.
-2. Origin: tu bucket de S3. En acceso escoge **Origin Access Control (OAC)** y deja que AWS actualice la política del bucket (o copia la política que te muestra y pégala en *S3 → Permissions → Bucket policy*).
-3. Viewer protocol policy: **Redirect HTTP to HTTPS**.
-4. Default root object: `index.html`.
+## Arquitectura
 
-**Ojo, problema típico:** con S3 privado, CloudFront no sabe que `/servicios/cirugia/` significa `/servicios/cirugia/index.html` y te da error 403. Se arregla con una **CloudFront Function**:
+```mermaid
+flowchart LR
+    Dev["git push a main"] --> GHA["GitHub Actions"]
+    GHA -- "s3 sync<br/>(usuario IAM de mínimo privilegio)" --> S3[("S3 privado<br/>us-east-2")]
+    GHA -- "invalidación de caché" --> CF
 
-*CloudFront → Functions → Create function* → pega esto → *Publish* → asóciala a tu distribución en el evento **Viewer request**:
+    Visitante["Visitante"] -- HTTPS --> CF["CloudFront<br/>+ CloudFront Function"]
+    CF -- "OAC" --> S3
 
-```js
-function handler(event) {
-  var req = event.request;
-  if (req.uri.endsWith('/')) {
-    req.uri += 'index.html';
-  } else if (!req.uri.includes('.')) {
-    req.uri += '/index.html';
-  }
-  return req;
-}
+    Visitante -- "citas y panel<br/>(supabase-js)" --> SB[("Supabase<br/>PostgreSQL + Auth + RLS")]
+
+    TF["Terraform"] -. "crea y administra" .-> S3
+    TF -.-> CF
+    TF -.-> IAM["IAM: usuario de despliegue"]
 ```
 
-5. Espera unos minutos y abre el dominio que te da CloudFront (`xxxx.cloudfront.net`). Ahí está tu web.
+- **S3** guarda los archivos estáticos generados por Astro. Es privado: no se puede acceder directamente.
+- **CloudFront** es la única puerta de entrada: sirve la web con HTTPS y caché, y lee el bucket mediante **Origin Access Control (OAC)**. La política del bucket solo acepta peticiones de esta distribución.
+- Una **CloudFront Function** (`viewer-request`) completa las rutas (`/servicios/cirugia` → `/servicios/cirugia/index.html`), porque S3 no resuelve índices de subcarpetas.
+- **Supabase** aloja la base de datos de citas y la autenticación del personal. La web habla con ella directamente desde el navegador; la seguridad la imponen las reglas de la propia base de datos.
 
-## Paso 4: actualizar la web
-Cada vez que cambies algo:
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| Frontend | Astro, Tailwind CSS, TypeScript |
+| Hosting | AWS S3 + CloudFront (OAC, CloudFront Functions) |
+| Infraestructura como código | Terraform (proveedor AWS 6.x) |
+| CI/CD | GitHub Actions |
+| Base de datos y autenticación | Supabase (PostgreSQL, Row Level Security, triggers) |
+
+## Base de datos y reglas de negocio
+
+Las reglas viven **dentro de PostgreSQL**, no en el navegador, así que no se pueden saltar desde la web ([`supabase/01_citas.sql`](supabase/01_citas.sql)):
+
+| Regla | Cómo se implementa |
+|---|---|
+| Dos citas no se cruzan en el mismo lugar (consultorio, peluquería, quirófano) | Restricción `EXCLUDE USING gist` sobre rangos de tiempo |
+| Solo dentro del horario de atención, en el futuro y hasta 60 días adelante | Trigger `preparar_cita` |
+| La hora de fin y el estado inicial los calcula el servidor, no el cliente | Trigger `preparar_cita` |
+| Máximo 3 citas activas por número de WhatsApp (anti-spam) | Trigger con `security definer` |
+| Sin autorización de tratamiento de datos no hay cita | `CHECK (acepta_datos)` |
+| El público solo puede **crear** citas; ver y gestionarlas es solo para el personal | Row Level Security + tabla `personal` |
+| El formulario conoce las horas libres sin poder leer datos personales | Función `horas_disponibles()` con `security definer` |
+
+[`supabase/02_pruebas.sql`](supabase/02_pruebas.sql) intenta romper cada regla actuando como visitante anónimo y deshace todo al final, sin dejar datos.
+
+## Decisiones de seguridad
+
+- **Mínimo privilegio:** GitHub Actions usa un usuario IAM que solo puede listar, subir y borrar archivos en *este* bucket e invalidar *esta* distribución.
+- **Secretos fuera del código:** las access keys están en GitHub Secrets. La access key del usuario de despliegue se crea en la consola, no con Terraform, para que la clave secreta nunca quede en el archivo de estado.
+- **Clave pública de Supabase:** la clave *publishable* va en el navegador a propósito; lo que protege los datos es RLS. La clave *secret* nunca se usa en la web.
+- **Protección contra XSS:** el panel muestra los datos escritos por clientes con `textContent`, nunca como HTML.
+- **Protección contra borrados accidentales:** el bucket y la distribución tienen `prevent_destroy` en Terraform.
+
+### ¿Por qué no Docker?
+
+La web es estática: son archivos HTML, CSS e imágenes que S3 entrega tal cual. Un contenedor obligaría a mantener un servidor encendido (ECS, App Runner o EC2) que cobra por hora, solo para hacer peor lo que S3 + CloudFront hace casi gratis.
+
+## Estructura del proyecto
+
+```
+├── .github/workflows/deploy.yml   # CI/CD: build, subida a S3 e invalidación de caché
+├── infra/                         # Terraform: S3, CloudFront, OAC, función, IAM
+│   ├── main.tf
+│   └── agregar-index-html.js      # código de la CloudFront Function
+├── supabase/                      # esquema, reglas y pruebas de la base de datos
+├── public/                        # logo, íconos
+└── src/
+    ├── data/negocio.ts            # todos los datos del negocio (nombre, horario, servicios…)
+    ├── lib/supabase.ts            # cliente de Supabase
+    ├── components/
+    ├── layouts/Base.astro         # encabezado, pie, SEO y datos estructurados
+    └── pages/
+        ├── index.astro
+        ├── servicios/[slug].astro # una página por servicio
+        ├── citas.astro            # agendamiento
+        └── panel.astro            # panel del personal
+```
+
+## Correrlo en local
+
+Requisitos: Node.js 22+.
+
 ```bash
-npm run build
-aws s3 sync dist/ s3://vet-riohacha-jurgen --delete
-aws cloudfront create-invalidation --distribution-id TU_ID --paths "/*"
+npm install
+cp .env.example .env    # y pon la URL y la clave publishable de tu proyecto de Supabase
+npm run dev             # http://localhost:4321
 ```
-La invalidación borra la caché de CloudFront para que se vean los cambios.
 
-## Después (cuando lo anterior ya te salga solo)
-- **Dominio propio:** compra el `.com.co`, pide el certificado gratis en **ACM** (región us-east-1) y agrégalo a CloudFront.
-- **CI/CD:** un workflow de GitHub Actions que haga el build y el `s3 sync` en cada `git push`.
-- **Terraform:** crea el bucket, CloudFront y la función como código, en vez de hacerlo con clics.
-- **Fase 2:** agendamiento de citas con Postgres (Supabase o Neon) y un panel para la veterinaria.
+Para que las citas funcionen, crea un proyecto en Supabase y corre `supabase/01_citas.sql` en su SQL Editor.
+
+## Despliegue
+
+Cada `git push` a `main` ejecuta [`deploy.yml`](.github/workflows/deploy.yml): instala dependencias, construye la web, la sube a S3 con `aws s3 sync --delete` e invalida la caché de CloudFront.
+
+Configuración necesaria en GitHub (*Settings → Secrets and variables → Actions*):
+
+| Tipo | Nombre |
+|---|---|
+| Secret | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+| Variable | `AWS_REGION`, `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID` |
+| Variable | `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
+
+### Infraestructura
+
+```bash
+cd infra
+terraform init
+terraform plan
+terraform apply
+terraform output   # URL, ID de la distribución, bucket y usuario de despliegue
+```
+
+Después del `apply`, crea la access key del usuario `villa-afghan-deploy` en la consola de IAM y guárdala en los secrets de GitHub.
+
+## Lo que aprendí
+
+Varios errores del camino enseñaron más que la documentación:
+
+- **`explicit deny in a service control policy`** al crear el bucket: la cuenta del plan gratuito de AWS restringe regiones con una SCP. Un *deny* explícito gana sobre cualquier permiso.
+- **`AccessDenied` en las subpáginas:** no era un problema de permisos, sino de rutas. S3 no resuelve `index.html` en subcarpetas y, al ser privado, no confirma que un archivo no existe. Se resolvió con una CloudFront Function.
+- **Credenciales que no llegaban a GitHub Actions:** `secrets.` y `vars.` buscan en pestañas distintas. La sección `with:` del log muestra qué valores llegaron de verdad.
+- **Un anti-spam que siempre contaba 0:** el trigger corría con los permisos del visitante, que por RLS no puede leer citas. Se descubrió solo porque las pruebas intentaban romper las reglas.
+
+## Próximos pasos
+
+- [ ] Estado de Terraform remoto en S3, con bloqueo
+- [ ] Job de validaciones en el pipeline (`astro check`, `terraform fmt` y `validate`) antes del despliegue
+- [ ] Cabeceras de seguridad (HSTS, CSP) con una response headers policy de CloudFront
+- [ ] Migraciones de Supabase aplicadas desde el pipeline
+- [ ] Dominio propio con certificado de ACM
