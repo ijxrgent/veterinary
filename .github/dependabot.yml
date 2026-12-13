@@ -17,6 +17,11 @@ updates:
       # Las actualizaciones menores y de parches van juntas en un solo PR
       npm-menores:
         update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 aún no es compatible con @astrojs/check.
+      # Revisar cuando Astro anuncie soporte.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   # Las acciones que usa el pipeline (checkout, setup-node, setup-terraform…)
   - package-ecosystem: github-actions
