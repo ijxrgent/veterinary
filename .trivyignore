@@ -1,0 +1,39 @@
+# ═══════════════════════════════════════════════════════════════
+# Riesgos ACEPTADOS del escaneo de Terraform (Trivy)
+#
+# Cada línea es un hallazgo que se revisó y se decidió NO arreglar,
+# con su justificación. Trivy deja de reportarlos, pero la decisión
+# queda escrita aquí. Revisar esta lista si el proyecto cambia
+# (por ejemplo, si la web deja de ser estática o maneja datos sensibles).
+# Última revisión: diciembre de 2026.
+# ═══════════════════════════════════════════════════════════════
+
+# AWS-0011 (HIGH) · CloudFront sin WAF
+# CloudFront solo entrega archivos estáticos (HTML, CSS, imágenes): no hay
+# formularios, login ni base de datos detrás que un WAF pueda proteger.
+# Las citas y el inicio de sesión van directo a Supabase, que tiene sus
+# propias protecciones. AWS Shield Standard (DDoS) ya viene incluido gratis.
+# El WAF cobra una cuota mensual fija que no se justifica para este riesgo.
+AWS-0011
+
+# AWS-0089 (LOW) · El bucket no guarda registros de acceso
+# El único que puede leer el bucket es CloudFront (OAC + política del bucket),
+# así que los registros solo mostrarían "CloudFront pidió un archivo".
+# Además requieren un segundo bucket solo para guardarlos.
+AWS-0089
+
+# AWS-0132 (HIGH) · Cifrado sin llave propia (KMS)
+# S3 ya cifra todos los objetos en reposo con llaves de AWS (SSE-S3).
+# Una llave propia sirve para controlar quién puede descifrar datos
+# sensibles, pero este contenido es una web PÚBLICA por diseño.
+# La llave KMS tiene costo mensual y exige permisos extra para CloudFront.
+AWS-0132
+
+# AWS-0143 (LOW) · Política pegada directo al usuario de despliegue
+# Lo recomendado es dar los permisos a un grupo IAM. Se intentó, pero la
+# SCP del plan gratuito de AWS bloquea iam:CreateGroup ("explicit deny").
+# Hay un solo usuario con permisos mínimos sobre un bucket y una
+# distribución, así que el riesgo es bajo.
+# REVISAR al pasar la cuenta al plan de pago: usar un grupo, o mejor aún,
+# un rol con OIDC para GitHub Actions (sin access keys).
+AWS-0143

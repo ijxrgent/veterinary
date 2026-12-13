@@ -64,9 +64,9 @@ jobs:
           terraform validate
 
   # ─── 1b. SEGURIDAD: escanea Terraform en busca de configuraciones inseguras ──
-  # Corre en paralelo con "validar". Por ahora SOLO REPORTA (exit-code 0):
-  # primero revisamos los hallazgos; cuando estén resueltos o aceptados,
-  # lo cambiamos a exit-code 1 para que bloquee el pipeline.
+  # Corre en paralelo con "validar". Los hallazgos ya revisados y aceptados
+  # están documentados en .trivyignore. Cualquier hallazgo NUEVO hace fallar
+  # el pipeline, así que no llega a AWS sin que alguien lo revise.
   seguridad:
     name: Seguridad (Trivy)
     runs-on: ubuntu-latest
@@ -77,17 +77,7 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v7
 
-      # Resultados legibles en el log de este paso
-      - name: Escanear Terraform (tabla)
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: config
-          scan-ref: infra
-          format: table
-          severity: CRITICAL,HIGH,MEDIUM,LOW
-          exit-code: 0
-
-      # Los mismos resultados en formato SARIF, para la pestaña Security
+      # 1. Genera el reporte para la pestaña Security (no falla aquí)
       - name: Escanear Terraform (SARIF)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -95,16 +85,29 @@ jobs:
           scan-ref: infra
           format: sarif
           output: trivy-infra.sarif
+          trivyignores: .trivyignore
           exit-code: 0
-          skip-setup-trivy: true # ya se instaló en el paso anterior
 
       - name: Publicar en la pestaña Security
-        # En los PRs de Dependabot el token no puede escribir en Security
-        if: github.event_name != 'pull_request'
+        # always(): se publica aunque un paso anterior falle.
+        # En los PRs de Dependabot el token no puede escribir en Security.
+        if: always() && github.event_name != 'pull_request'
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-infra.sarif
           category: trivy-terraform
+
+      # 2. El mismo escaneo, legible en el log. ESTE es el que bloquea:
+      #    exit-code 1 = si hay algún hallazgo no aceptado, el pipeline falla.
+      - name: Escanear Terraform (bloquea si hay hallazgos nuevos)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra
+          format: table
+          trivyignores: .trivyignore
+          exit-code: 1
+          skip-setup-trivy: true # ya se instaló en el paso anterior
 
   # ─── 2. CONSTRUIR: genera la web y la guarda como artefacto ──
   construir:

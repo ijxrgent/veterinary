@@ -44,6 +44,46 @@ resource "aws_s3_bucket_public_access_block" "web" {
   restrict_public_buckets = true
 }
 
+# ─── Versionado (Trivy AWS-0090) ─────────────────────────────
+# Guarda las versiones anteriores de cada archivo. Si un despliegue sube algo
+# roto o "sync --delete" borra lo que no debía, se pueden recuperar.
+resource "aws_s3_bucket_versioning" "web" {
+  bucket = aws_s3_bucket.web.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# Sin esto, las versiones viejas se acumularían para siempre y costarían
+# almacenamiento. Se guardan 30 días y luego se borran solas.
+resource "aws_s3_bucket_lifecycle_configuration" "web" {
+  bucket = aws_s3_bucket.web.id
+
+  rule {
+    id     = "limpiar-versiones-viejas"
+    status = "Enabled"
+
+    filter {} # aplica a todo el bucket
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+
+    # Borra las "marcas de borrado" que ya no esconden ninguna versión
+    expiration {
+      expired_object_delete_marker = true
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  # El ciclo de vida necesita que el versionado exista primero
+  depends_on = [aws_s3_bucket_versioning.web]
+}
+
 # ─── OAC: el permiso para que CloudFront lea el bucket privado ─
 resource "aws_cloudfront_origin_access_control" "web" {
   name                              = "villa-afghan-tf-oac"
@@ -142,6 +182,10 @@ resource "aws_s3_bucket_policy" "web" {
 resource "aws_iam_user" "deploy" {
   name = "villa-afghan-deploy"
 }
+
+# La política va directo en el usuario. Lo ideal sería un grupo IAM
+# (Trivy AWS-0143), pero la SCP del plan gratuito de AWS bloquea
+# iam:CreateGroup. Riesgo aceptado y documentado en .trivyignore.
 
 resource "aws_iam_user_policy" "deploy" {
   name = "deploy-villa-afghan"

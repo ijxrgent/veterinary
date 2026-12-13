@@ -82,7 +82,21 @@ Las reglas viven **dentro de PostgreSQL**, no en el navegador, así que no se pu
 - **Secretos fuera del código:** las access keys están en GitHub Secrets. La access key del usuario de despliegue se crea en la consola, no con Terraform, para que la clave secreta nunca quede en el archivo de estado.
 - **Clave pública de Supabase:** la clave *publishable* va en el navegador a propósito; lo que protege los datos es RLS. La clave *secret* nunca se usa en la web.
 - **Protección contra XSS:** el panel muestra los datos escritos por clientes con `textContent`, nunca como HTML.
-- **Protección contra borrados accidentales:** el bucket y la distribución tienen `prevent_destroy` en Terraform.
+- **Protección contra borrados accidentales:** el bucket y la distribución tienen `prevent_destroy` en Terraform, y el bucket guarda versiones anteriores de cada archivo durante 30 días.
+
+### Revisión del escaneo de seguridad (Trivy)
+
+Trivy escanea Terraform en cada push. La primera revisión encontró 5 hallazgos; cada uno se evaluó **en el contexto de este proyecto**, no solo por su gravedad:
+
+| Hallazgo | Gravedad | Decisión | Motivo |
+|---|---|---|---|
+| AWS-0090 · Bucket sin versionado | MEDIUM | ✅ Arreglado | Permite recuperar archivos si un despliegue sale mal. Las versiones viejas se borran a los 30 días para no acumular costo |
+| AWS-0143 · Política pegada directo al usuario | LOW | Aceptado | Se intentó mover los permisos a un grupo IAM, pero la SCP del plan gratuito de AWS bloquea `iam:CreateGroup`. Se revisará al pasar a plan de pago (grupo, o rol con OIDC) |
+| AWS-0011 · CloudFront sin WAF | HIGH | Aceptado | Solo se sirven archivos estáticos; citas y login van a Supabase. El WAF cobra una cuota fija que no se justifica |
+| AWS-0132 · Cifrado sin llave KMS propia | HIGH | Aceptado | S3 ya cifra en reposo (SSE-S3) y el contenido es público por diseño |
+| AWS-0089 · Bucket sin registros de acceso | LOW | Aceptado | Solo CloudFront puede leer el bucket; los registros no aportarían información útil |
+
+Los riesgos aceptados están documentados con su justificación en [`.trivyignore`](.trivyignore). Cualquier hallazgo **nuevo** hace fallar el pipeline antes de llegar a AWS.
 
 ### ¿Por qué no Docker?
 
