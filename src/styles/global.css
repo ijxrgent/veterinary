@@ -67,6 +67,21 @@
   .btn:active { transform: scale(0.97); }
   .btn-whatsapp { background: #1f8f4e; color: #fff; }
   .btn-whatsapp:hover { background: #18773f; }
+
+  /* Botón flotante: oculto hasta que el script decide mostrarlo.
+     visibility:hidden también lo saca del teclado y de los lectores de pantalla. */
+  .whatsapp-flotante {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(1rem) scale(0.9);
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+  }
+  .whatsapp-flotante.visible {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s;
+  }
   .btn-claro { background: #fff; color: var(--color-mar-oscuro); }
   .btn-claro:hover { background: var(--color-sol-claro); }
   .texto-largo { max-width: 62ch; }

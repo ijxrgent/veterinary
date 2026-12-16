@@ -91,7 +91,7 @@ import { negocio, enlaceWhatsApp } from '../data/negocio';
         </label>
       </fieldset>
 
-      <div>
+      <div data-sin-flotante>
         <p id="mensaje-error" role="alert" class="hidden mb-4 rounded-xl bg-alerta/10 text-alerta font-bold px-4 py-3"></p>
         <button id="boton-enviar" type="submit" class="btn bg-mar text-white hover:bg-mar-oscuro text-lg disabled:opacity-60">
           Pedir la cita
@@ -100,7 +100,7 @@ import { negocio, enlaceWhatsApp } from '../data/negocio';
     </form>
 
     <!-- Confirmación (se muestra al guardar) -->
-    <div id="confirmacion" class="hidden" tabindex="-1">
+    <div id="confirmacion" class="hidden" tabindex="-1" data-sin-flotante>
       <h2 class="text-4xl font-extrabold">¡Listo, recibimos tu cita!</h2>
       <p id="resumen" class="mt-4 text-xl"></p>
       <p class="mt-3 text-gris texto-largo">

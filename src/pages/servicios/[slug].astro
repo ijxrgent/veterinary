@@ -12,7 +12,7 @@ const agendable = serviciosAgendables.includes(s.slug);
 const otros = servicios.filter((o) => o.slug !== s.slug && o.grupo === s.grupo).slice(0, 3);
 ---
 <Base titulo={`${s.nombre} en Riohacha | Veterinaria`} descripcion={s.resumen}>
-  <section class="bg-mar text-white">
+  <section class="bg-mar text-white" data-sin-flotante>
     <div class="contenedor py-14 md:py-20">
       <nav aria-label="Ruta" class="text-white/75">
         <a href="/#servicios" class="underline underline-offset-4">Servicios</a>

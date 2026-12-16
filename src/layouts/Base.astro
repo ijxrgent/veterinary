@@ -116,17 +116,41 @@ const nav = [
           <a href="/politica-de-datos" class="block mt-1 underline underline-offset-4">Política de tratamiento de datos</a>
         </div>
       </div>
-      <p class="contenedor pb-8 text-sm text-white/60">© {new Date().getFullYear()} {negocio.nombre}. Riohacha, La Guajira.</p>
+      <p class="contenedor pb-24 sm:pb-8 text-sm text-white/60">© {new Date().getFullYear()} {negocio.nombre}. Riohacha, La Guajira.</p>
     </footer>
 
-    <!-- Botón flotante de WhatsApp (siempre a mano en el celular) -->
+    <!-- Botón flotante de WhatsApp (siempre a mano en el celular).
+         Se oculta mientras se ve en pantalla un bloque marcado con
+         data-sin-flotante (por ejemplo, el inicio, que ya tiene su propio
+         botón de WhatsApp), para no taparlo. -->
     {!sinBotonWhatsApp && <a
+      id="whatsapp-flotante"
       href={enlaceWhatsApp('Hola, quiero información.')}
-      class="fixed bottom-5 right-5 z-40 btn btn-whatsapp shadow-lg shadow-black/20"
+      class="whatsapp-flotante fixed bottom-5 right-5 z-40 btn btn-whatsapp shadow-lg shadow-black/20"
       aria-label="Escribir por WhatsApp"
     >
       <IconoWhatsApp class="w-6 h-6" />
       <span class="hidden sm:inline">Escríbenos</span>
     </a>}
+
+    <script>
+      // Muestra el botón flotante solo cuando NINGÚN bloque marcado con
+      // data-sin-flotante está en pantalla.
+      const boton = document.getElementById('whatsapp-flotante');
+      const zonas = document.querySelectorAll('[data-sin-flotante]');
+      if (boton && zonas.length) {
+        const enPantalla = new Set<Element>();
+        const observador = new IntersectionObserver((entradas) => {
+          for (const e of entradas) {
+            if (e.isIntersecting) enPantalla.add(e.target);
+            else enPantalla.delete(e.target);
+          }
+          boton.classList.toggle('visible', enPantalla.size === 0);
+        });
+        zonas.forEach((z) => observador.observe(z));
+      } else if (boton) {
+        boton.classList.add('visible');
+      }
+    </script>
   </body>
 </html>
